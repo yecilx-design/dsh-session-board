@@ -1,6 +1,6 @@
 {
   "name": "@yecilx-design/dsh-session-board",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "DSH 桌面会话浮窗：跨工作区聚合会话状态，Windows 置顶玻璃浮窗（.NET/WPF，无需 Electron），完成/等待时提醒。",
   "type": "module",
   "license": "MIT",
