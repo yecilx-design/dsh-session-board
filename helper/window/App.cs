@@ -269,8 +269,7 @@ namespace SessionBoard
                     settings.FullX = ir.Left; settings.FullY = ir.Top;
                 }
                 catch (Exception) { }
-                FadeOutHide(island, delegate { ShowFullCore(); });
-            }
+                FadeOutHide(island, delegate { ShowFullCore(); });            }
             else
             {
                 ShowFullCore();
@@ -314,7 +313,7 @@ namespace SessionBoard
             if (full != null && full.IsVisible)
             {
                 full.RememberBounds();
-                FadeOutHide(full, delegate { ShowIslandCore(); });
+                ShrinkOutHide(full, 0.9, delegate { ShowIslandCore(); });
             }
             else
             {
@@ -338,6 +337,37 @@ namespace SessionBoard
         }
 
         // 整窗 / 浮窗切换的淡入淡出过渡（避免瞬间切换生硬）
+        static void ShrinkOutHide(System.Windows.Window w, double toScale, System.Action onDone)
+        {
+            System.Windows.FrameworkElement content = null;
+            try
+            {
+                content = w.Content as System.Windows.FrameworkElement;
+                if (content != null)
+                {
+                    var st = new System.Windows.Media.ScaleTransform(1, 1);
+                    content.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+                    content.RenderTransform = st;
+                    var sx = new System.Windows.Media.Animation.DoubleAnimation(1, toScale, TimeSpan.FromMilliseconds(220));
+                    sx.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                    var sy = new System.Windows.Media.Animation.DoubleAnimation(1, toScale, TimeSpan.FromMilliseconds(220));
+                    sy.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                    st.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, sx);
+                    st.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, sy);
+                }
+                var a = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220));
+                a.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                a.Completed += delegate
+                {
+                    try { w.BeginAnimation(System.Windows.UIElement.OpacityProperty, null); w.Opacity = 1; if (content != null) content.RenderTransform = null; w.Hide(); }
+                    catch (Exception) { try { w.Hide(); } catch (Exception) { } }
+                    try { if (onDone != null) onDone(); } catch (Exception) { }
+                };
+                w.BeginAnimation(System.Windows.UIElement.OpacityProperty, a);
+            }
+            catch (Exception) { try { if (content != null) content.RenderTransform = null; w.Hide(); } catch (Exception) { } try { if (onDone != null) onDone(); } catch (Exception) { } }
+        }
+
         static void FadeIn(System.Windows.Window w)
         {
             try
@@ -350,8 +380,7 @@ namespace SessionBoard
             catch (Exception) { try { w.Opacity = 1; } catch (Exception) { } }
         }
         static void FadeOutHide(System.Windows.Window w, System.Action onDone)
-        {
-            try
+        {            try
             {
                 var a = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
                 a.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut };
