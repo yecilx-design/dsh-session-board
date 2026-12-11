@@ -1303,6 +1303,9 @@ namespace SessionBoard
             tray.VerticalAlignment = VerticalAlignment.Top;
             tray.RenderTransform = trayShift;
             tray.Visibility = Visibility.Hidden;
+            // 移到临时展开的卡片上：取消收起计时（不隐藏）；离开卡片区再开始计时
+            tray.MouseEnter += delegate { if (hoverClose != null) hoverClose.Stop(); };
+            tray.MouseLeave += delegate { if (hoverClose != null && !pinned && !dragging) { hoverClose.Stop(); hoverClose.Start(); } };
             // 打开卡片区时提醒正在收回，两张同样的卡片在同一个位置一个淡出、一个淡入。
             body.Children.Add(tray);
             body.Children.Add(alertSlot);
@@ -1333,10 +1336,12 @@ namespace SessionBoard
             {
                 retract.Stop();
                 if (Docked) awake.To(1);
+                if (hoverClose != null) hoverClose.Stop();
             };
             MouseLeave += delegate
             {
                 if (Docked && !dragging) retract.Start();
+                if (hoverClose != null && !pinned && !dragging) { hoverClose.Stop(); hoverClose.Start(); }
             };
             WireDrag();
 
