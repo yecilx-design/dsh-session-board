@@ -144,7 +144,7 @@ export function apply(ctx, config = {}) {
     mkdirSync(SB_SNAP_DIR, { recursive: true }); mkdirSync(SB_PEER_DIR, { recursive: true });
     const stars = readStars();
     const src = prefs.onlyFollowed ? (list || []).filter((s) => stars.get(s.id) === true) : (list || []);
-    const rows = src.map((s) => ({ id: s.id, title: s.title || '', project: s.workspace || '', isRunning: s.status === 'running', mark: markOf(s.status), lastActivityAt: s.lastActivity || s.updatedAt || 0, link: null, starred: stars.get(s.id) === true }));
+    const rows = src.map((s) => ({ id: s.id, title: s.title || s.workspace || '未命名会话', project: s.workspace || '', isRunning: s.status === 'running', mark: markOf(s.status), lastActivityAt: s.lastActivity || s.updatedAt || 0, link: null, starred: stars.get(s.id) === true }));
     atomicWrite(join(SB_SNAP_DIR, 'dsh.json'), { version: 2, requestedAt: now, writtenAt: now, checkedAt: now, error: null, rows });
     const byId = new Map((list || []).map((s) => [s.id, s]));
     const seen = new Set();
