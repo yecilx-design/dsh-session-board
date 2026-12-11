@@ -2,6 +2,10 @@
 
 跨工作区聚合 DeepSeek Harness 会话状态的 **Windows 桌面浮窗/灵动岛**。形态参考 session-board（克劳德之窗），窗口用原生 .NET/WPF + Windows.UI.Composition 实现，**不依赖 Electron**、不下载额外运行时（首次运行用系统自带 `csc.exe` 编译原生窗口）。
 
+## 收录声明
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+
 ## 功能
 
 - **浮窗胶囊（灵动岛）/ 整窗看板** 两种形态，可切换；
