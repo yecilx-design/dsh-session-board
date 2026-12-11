@@ -18,10 +18,10 @@
 
 ### 命令行（Web profile）
 ```sh
-dsh plugin --profile web add github:<owner>/dsh-session-board
-dsh plugin --profile web add github:<owner>/dsh-session-board#v0.1.0   # 锁定版本
+dsh plugin --profile web add github:yecilx-design/dsh-session-board
+dsh plugin --profile web add github:yecilx-design/dsh-session-board#v0.1.1   # 锁定版本
 ```
-发 npm 后也可：`dsh plugin --profile web add @yecilx-design/dsh-session-board`
+npm 发布后也可：`dsh plugin --profile web add @yecilx-design/dsh-session-board`
 
 ## 环境要求
 
