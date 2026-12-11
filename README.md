@@ -21,7 +21,7 @@
 dsh plugin --profile web add github:<owner>/dsh-session-board
 dsh plugin --profile web add github:<owner>/dsh-session-board#v0.1.0   # 锁定版本
 ```
-发 npm 后也可：`dsh plugin --profile web add dsh-session-board`
+发 npm 后也可：`dsh plugin --profile web add @yecilx-design/dsh-session-board`
 
 ## 环境要求
 

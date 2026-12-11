@@ -2,5 +2,5 @@
 # Client half (settings page / seeding / activation) will be added in a later milestone.
 - insert:
     - id: dsh-session-board
-      name: 'dsh-session-board'
+      name: '@yecilx-design/dsh-session-board'
       config: {}

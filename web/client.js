@@ -4,7 +4,7 @@
  * 2) 在 DSH「设置 › 会话浮窗」注册设置面板（读写 /dsh-session-board/settings）。
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-session-board',
+  id: '@yecilx-design/dsh-session-board',
   factory(require) {
     var log = function (m) { try { console.log('[dsh-session-board]', m); } catch (e) { } };
     var React = require('react');
