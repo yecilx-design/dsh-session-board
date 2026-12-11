@@ -33,7 +33,7 @@
 dsh plugin --profile web add github:yecilx-design/dsh-session-board
 dsh plugin --profile web add github:yecilx-design/dsh-session-board#v0.1.1   # 锁定版本
 ```
-> npm 暂未发布，请用上方 GitHub 方式安装（发布后亦可：`dsh plugin --profile web add @yecilx-design/dsh-session-board`）
+npm 已发布：`dsh plugin --profile web add @yecilx-design/dsh-session-board`
 
 ## 环境要求
 
