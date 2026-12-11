@@ -27,6 +27,21 @@ window.__ModuleLoader__.load({
     }
 
     // —— 设置页组件 ——
+    var DSB_CSS = [
+      '.dsb-wrap{padding:4px 2px;font-family:inherit}',
+      '.dsb-card{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.05));border-radius:10px;overflow:hidden}',
+      '.dsb-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 14px;min-height:46px;box-sizing:border-box}',
+      '.dsb-row+.dsb-row{border-top:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35))}',
+      '.dsb-rowText{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}',
+      '.dsb-rowLabel{font-size:13px;font-weight:600;line-height:20px;color:var(--dsw-alias-label-primary,rgba(20,20,20,.9))}',
+      '.dsb-rowHint{font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,rgba(120,120,120,.9))}',
+      '.dsb-switch{flex:none;position:relative;width:34px;height:20px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.45));background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.2));cursor:pointer;padding:0;transition:background .15s ease}',
+      '.dsb-switch.on{background:var(--dsw-alias-state-business-primary,#3b82f6);border-color:transparent}',
+      '.dsb-knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s ease}',
+      '.dsb-switch.on .dsb-knob{left:16px}',
+      '.dsb-select{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.4));background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.03));color:var(--dsw-alias-label-primary,rgba(20,20,20,.9));border-radius:8px;padding:5px 8px;font-size:13px;font-family:inherit}',
+      '.dsb-input{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.4));background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.03));color:var(--dsw-alias-label-primary,rgba(20,20,20,.9));border-radius:8px;padding:5px 8px;font-size:13px;width:88px;font-family:inherit;box-sizing:border-box;text-align:right}'
+    ].join('');
     function SettingsView() {
       var h = React.createElement;
       var st = React.useState(null); var s = st[0], setS = st[1];
@@ -36,28 +51,39 @@ window.__ModuleLoader__.load({
           .then(function (j) { if (j) setS(j); })
           .catch(function () { });
       }, []);
-      if (!s) return h('div', { style: { padding: '12px', opacity: 0.6 } }, '加载中…');
+      React.useEffect(function () {
+        try { if (!document.getElementById('dsb-style')) { var stl = document.createElement('style'); stl.id = 'dsb-style'; stl.textContent = DSB_CSS; document.head.appendChild(stl); } } catch (e) { }
+      }, []);
+      if (!s) return h('div', { className: 'dsb-wrap dsb-rowHint', style: { padding: '12px' } }, '加载中…');
       function update(patch) {
         var next = Object.assign({}, s, patch); setS(next);
         fetch('/dsh-session-board/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(function () { });
       }
-      function row(labelText, el) {
-        return h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', margin: '8px 0' } },
-          h('div', { style: { width: '150px', opacity: 0.85 } }, labelText), el);
+      function textCol(label, hint) {
+        return h('div', { className: 'dsb-rowText' }, h('div', { className: 'dsb-rowLabel' }, label), hint ? h('div', { className: 'dsb-rowHint' }, hint) : null);
       }
-      function num(k, a, b) { return h('input', { type: 'number', value: s[k], min: a, max: b, onChange: function (e) { update({ [k]: Number(e.target.value) }); }, style: { width: '90px' } }); }
-      function sel(k, opts) { return h('select', { value: s[k], onChange: function (e) { update({ [k]: e.target.value }); } }, opts.map(function (o) { return h('option', { value: o[0], key: o[0] }, o[1]); })); }
-      function chk(k) { return h('input', { type: 'checkbox', checked: !!s[k], onChange: function (e) { update({ [k]: e.target.checked }); } }); }
-      return h('div', { style: { padding: '4px 2px' } },
-        h('div', { style: { fontWeight: 600, marginBottom: '4px' } }, '灵动岛设置'),
-        h('div', { style: { opacity: 0.6, fontSize: '12px', marginBottom: '8px' } }, '浮窗/看板显示的会话与行为。改动即时生效（形态类会重载一次浮窗）。'),
-        row('启用灵动岛 / 看板', chk('enabled')),
-        row('隐藏超过(小时,0=不限)', num('maxAgeHours', 0, 720)),
-        row('最多显示条数', num('maxRows', 1, 50)),
-        row('提示音', sel('sound', [['off', '关闭'], ['attention', '仅等你处理'], ['all', '等你+完成']])),
-        row('只看关注', chk('onlyFollowed')),
-        row('窗口形态', sel('mode', [['island', '浮窗胶囊'], ['full', '整窗看板']])),
-        (s.mode === 'island' ? row('停靠位置', sel('islandDock', [['', '自由浮动'], ['top', '吸顶边'], ['left', '吸左边'], ['right', '吸右边']])) : null)
+      function sw(k, label, hint) {
+        return h('div', { className: 'dsb-row' }, textCol(label, hint),
+          h('button', { type: 'button', role: 'switch', 'aria-checked': s[k] ? 'true' : 'false', 'aria-label': label, className: 'dsb-switch' + (s[k] ? ' on' : ''), onClick: function () { update({ [k]: !s[k] }); } }, h('span', { className: 'dsb-knob' })));
+      }
+      function selRow(k, label, opts, hint) {
+        return h('div', { className: 'dsb-row' }, textCol(label, hint),
+          h('select', { className: 'dsb-select', value: s[k], 'aria-label': label, onChange: function (e) { update({ [k]: e.target.value }); } }, opts.map(function (o) { return h('option', { value: o[0], key: o[0] }, o[1]); })));
+      }
+      function numRow(k, label, a, b, hint) {
+        return h('div', { className: 'dsb-row' }, textCol(label, hint),
+          h('input', { type: 'number', className: 'dsb-input', value: s[k], min: a, max: b, onChange: function (e) { update({ [k]: Number(e.target.value) }); } }));
+      }
+      return h('div', { className: 'dsb-wrap' },
+        h('div', { className: 'dsb-card' },
+          sw('enabled', '启用灵动岛 / 看板', '关闭后隐藏浮窗，Host 也不再拉起'),
+          numRow('maxAgeHours', '隐藏超过（小时）', 0, 720, '0 = 不限制'),
+          numRow('maxRows', '最多显示条数', 1, 50, null),
+          selRow('sound', '提示音', [['off', '关闭'], ['attention', '仅等你处理'], ['all', '等你+完成']], null),
+          sw('onlyFollowed', '只看关注', '只显示已标星的会话'),
+          selRow('mode', '窗口形态', [['island', '浮窗胶囊'], ['full', '整窗看板']], null),
+          (s.mode === 'island' ? selRow('islandDock', '停靠位置', [['', '自由浮动'], ['top', '吸顶边'], ['left', '吸左边'], ['right', '吸右边']], null) : null)
+        )
       );
     }
 
