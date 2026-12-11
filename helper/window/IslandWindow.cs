@@ -1213,7 +1213,7 @@ namespace SessionBoard
             bellButton.MouseLeave += delegate { hoverOpen.Stop(); hoverClose.Stop(); hoverClose.Start(); };
             // 移开整个灵动岛 0.3 秒后才收起临时预览
             hoverClose = new DispatcherTimer(DispatcherPriority.Normal);
-            hoverClose.Interval = TimeSpan.FromMilliseconds(300);
+            hoverClose.Interval = TimeSpan.FromMilliseconds(1000);
             hoverClose.Tick += delegate
             {
                 hoverClose.Stop();
