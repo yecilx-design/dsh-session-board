@@ -1,0 +1,1 @@
+{ "meta": { "title": "DSH 会话浮窗", "description": "Windows 置顶玻璃卡片，跨工作区聚合会话状态（等你处理/出错/完成/运行中），完成与等待时提醒。原生 .NET/WPF，无需 Electron。", "detail": "docs/DETAIL.md" } }

@@ -1,0 +1,1 @@
+{ "meta": { "title": "DSH session board", "description": "A Windows top-most glass card that aggregates session status across workspaces (waiting, error, done, running), with reminders. Native .NET/WPF, no Electron.", "detail": "docs/DETAIL.md" } }

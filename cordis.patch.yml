@@ -1,0 +1,6 @@
+# dsh-session-board bundle patch: insert one loader entry (Host half).
+# Client half (settings page / seeding / activation) will be added in a later milestone.
+- insert:
+    - id: dsh-session-board
+      name: 'dsh-session-board'
+      config: {}
