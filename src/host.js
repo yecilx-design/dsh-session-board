@@ -280,7 +280,8 @@ export function apply(ctx, config = {}) {
       const d = event?.data || {};
       if (type === 'session/title') { if (d.title) cur.title = String(d.title); }
       else if (type === 'tool/call') { cur.detail = d.title || d.name || d.toolName || '工具调用'; if (cur.status !== 'attention') cur.status = 'running'; }
-      else if (type === 'approval/asked') { cur.detail = d.toolName || '等待批准'; cur.status = 'attention'; }
+      else if (type === 'approval/asked') { cur.detail = '需要批准：' + (d.reason || d.toolName || '工具调用'); cur.status = 'attention'; }
+      else if (type === 'approval/decided') { if (cur.status === 'attention') cur.status = 'running'; cur.detail = ''; }
       else if (type === 'turn/end') {
         const r = d.reason;
         const kind = typeof r === 'string' ? r : (r && typeof r === 'object' && typeof r.kind === 'string' ? r.kind : '');
