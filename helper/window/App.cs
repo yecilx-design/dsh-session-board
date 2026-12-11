@@ -269,10 +269,10 @@ namespace SessionBoard
                     settings.FullX = ir.Left; settings.FullY = ir.Top;
                 }
                 catch (Exception) { }
-                island.Hide();
+                FadeOutHide(island);
             }
             if (full == null) full = new MainWindow(this);
-            if (!full.IsVisible) full.Show();
+            if (!full.IsVisible) { full.Show(); FadeIn(full); }
             if (full.WindowState == WindowState.Minimized) full.WindowState = WindowState.Normal;
             // 整窗在浮窗当前位置展开，并钳制到屏幕工作区内（贴边不被裁）
             if (!double.IsNaN(settings.FullX) && !double.IsNaN(settings.FullY))
@@ -306,11 +306,11 @@ namespace SessionBoard
             if (full != null && full.IsVisible)
             {
                 full.RememberBounds();
-                full.Hide();
+                FadeOutHide(full);
             }
             if (island == null) island = new IslandWindow(this);
             else island.ResetAlerts();
-            if (!island.IsVisible) island.Show();
+            if (!island.IsVisible) { island.Show(); FadeIn(island); }
             island.Refresh();
             settings.Mode = "island";
             SaveSettings();
@@ -319,6 +319,34 @@ namespace SessionBoard
         public void SaveSettings()
         {
             settings.Save();
+        }
+
+        // 整窗 / 浮窗切换的淡入淡出过渡（避免瞬间切换生硬）
+        static void FadeIn(System.Windows.Window w)
+        {
+            try
+            {
+                w.Opacity = 0;
+                var a = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160));
+                a.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+                w.BeginAnimation(System.Windows.UIElement.OpacityProperty, a);
+            }
+            catch (Exception) { try { w.Opacity = 1; } catch (Exception) { } }
+        }
+        static void FadeOutHide(System.Windows.Window w)
+        {
+            try
+            {
+                var a = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(140));
+                a.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                a.Completed += delegate
+                {
+                    try { w.BeginAnimation(System.Windows.UIElement.OpacityProperty, null); w.Opacity = 1; w.Hide(); }
+                    catch (Exception) { try { w.Hide(); } catch (Exception) { } }
+                };
+                w.BeginAnimation(System.Windows.UIElement.OpacityProperty, a);
+            }
+            catch (Exception) { try { w.Hide(); } catch (Exception) { } }
         }
 
         public void Note(string text)
