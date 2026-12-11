@@ -1007,8 +1007,8 @@ namespace SessionBoard
         /// </summary>
         public double FullX = double.NaN;
         public double FullY = double.NaN;
-        public double FullWidth = 380;
-        public double FullHeight = 700;
+        public double FullWidth = 360;
+        public double FullHeight = 560;
         /// <summary>浮窗窗口左上角（物理像素）。为了让卡片放得下临时往上挪时，存的是本来的位置。</summary>
         public double IslandX = double.NaN;
         public double IslandY = double.NaN;
@@ -1040,8 +1040,8 @@ namespace SessionBoard
                         s.IslandDock = Json.Bool(d, "islandDocked") ? DockEdge.Top : DockEdge.None;
                         break;
                 }
-                s.FullWidth = Math.Max(320, Json.Num(d, "fullWidth", 380));
-                s.FullHeight = Math.Max(360, Json.Num(d, "fullHeight", 700));
+                s.FullWidth = Math.Max(320, Json.Num(d, "fullWidth", 360));
+                s.FullHeight = Math.Max(360, Json.Num(d, "fullHeight", 560));
                 // 以前的版本存的是 DIP（物理像素除以系统缩放比例），读到旧键就换算过来，下次存成新键。
                 double legacy = Native.SystemScale();
                 s.FullX = Json.Num(d, "fullX", Json.Num(d, "fullLeft", double.NaN) * legacy);

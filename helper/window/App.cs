@@ -269,8 +269,16 @@ namespace SessionBoard
                     settings.FullX = ir.Left; settings.FullY = ir.Top;
                 }
                 catch (Exception) { }
-                FadeOutHide(island);
+                FadeOutHide(island, delegate { ShowFullCore(); });
             }
+            else
+            {
+                ShowFullCore();
+            }
+        }
+
+        void ShowFullCore()
+        {
             if (full == null) full = new MainWindow(this);
             if (!full.IsVisible) { full.Show(); FadeIn(full); }
             if (full.WindowState == WindowState.Minimized) full.WindowState = WindowState.Normal;
@@ -306,8 +314,16 @@ namespace SessionBoard
             if (full != null && full.IsVisible)
             {
                 full.RememberBounds();
-                FadeOutHide(full);
+                FadeOutHide(full, delegate { ShowIslandCore(); });
             }
+            else
+            {
+                ShowIslandCore();
+            }
+        }
+
+        void ShowIslandCore()
+        {
             if (island == null) island = new IslandWindow(this);
             else island.ResetAlerts();
             if (!island.IsVisible) { island.Show(); FadeIn(island); }
@@ -327,26 +343,27 @@ namespace SessionBoard
             try
             {
                 w.Opacity = 0;
-                var a = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160));
-                a.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+                var a = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240));
+                a.EasingFunction = new System.Windows.Media.Animation.QuarticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
                 w.BeginAnimation(System.Windows.UIElement.OpacityProperty, a);
             }
             catch (Exception) { try { w.Opacity = 1; } catch (Exception) { } }
         }
-        static void FadeOutHide(System.Windows.Window w)
+        static void FadeOutHide(System.Windows.Window w, System.Action onDone)
         {
             try
             {
-                var a = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(140));
-                a.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                var a = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
+                a.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut };
                 a.Completed += delegate
                 {
                     try { w.BeginAnimation(System.Windows.UIElement.OpacityProperty, null); w.Opacity = 1; w.Hide(); }
                     catch (Exception) { try { w.Hide(); } catch (Exception) { } }
+                    try { if (onDone != null) onDone(); } catch (Exception) { }
                 };
                 w.BeginAnimation(System.Windows.UIElement.OpacityProperty, a);
             }
-            catch (Exception) { try { w.Hide(); } catch (Exception) { } }
+            catch (Exception) { try { w.Hide(); } catch (Exception) { } try { if (onDone != null) onDone(); } catch (Exception) { } }
         }
 
         public void Note(string text)
