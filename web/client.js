@@ -51,6 +51,7 @@ window.__ModuleLoader__.load({
       return h('div', { style: { padding: '4px 2px' } },
         h('div', { style: { fontWeight: 600, marginBottom: '4px' } }, '灵动岛设置'),
         h('div', { style: { opacity: 0.6, fontSize: '12px', marginBottom: '8px' } }, '浮窗/看板显示的会话与行为。改动即时生效（形态类会重载一次浮窗）。'),
+        row('启用灵动岛 / 看板', chk('enabled')),
         row('隐藏超过(小时,0=不限)', num('maxAgeHours', 0, 720)),
         row('最多显示条数', num('maxRows', 1, 50)),
         row('提示音', sel('sound', [['off', '关闭'], ['attention', '仅等你处理'], ['all', '等你+完成']])),

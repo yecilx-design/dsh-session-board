@@ -88,6 +88,7 @@ export function apply(ctx, config = {}) {
       if (Number.isFinite(Number(o.maxAgeHours))) prefs.maxAgeHours = Number(o.maxAgeHours);
       if (Number.isFinite(Number(o.maxRows))) prefs.maxRows = Number(o.maxRows);
       if (typeof o.sound === 'string') prefs.sound = o.sound;
+      if (typeof o.enabled === 'boolean') prefs.enabled = o.enabled;
       if (typeof o.onlyFollowed === 'boolean') prefs.onlyFollowed = o.onlyFollowed;
     } catch (e) { log('applyStoredSettings ' + e.message); }
   }
@@ -321,6 +322,7 @@ export function apply(ctx, config = {}) {
       if ('maxRows' in o) data.maxRows = Number(o.maxRows);
       if ('sound' in o) data.sound = String(o.sound);
       if ('onlyFollowed' in o) data.onlyFollowed = !!o.onlyFollowed;
+      if ('enabled' in o) data.enabled = !!o.enabled;
       if (Object.keys(data).length) writeFileSync(SETTINGS_FILE, JSON.stringify(data));
       applyStoredSettings();
     } catch (e) { log('saveSettings ' + e.message); }
@@ -333,6 +335,9 @@ export function apply(ctx, config = {}) {
     } catch (e) { log('saveWindow ' + e.message); }
     publish();
     if (restart) { try { if (child && child.exitCode === null) child.kill(); } catch { } child = null; winBackoff = 0; }
+    // 启用/停用：关掉就结束窗口且不再拉起；打开就恢复
+    if (prefs.enabled === false) { try { if (child && child.exitCode === null) child.kill(); } catch { } child = null; }
+    else { try { winBackoff = 0; ensureWindow(); } catch { } }
   }
 
   try {
@@ -351,7 +356,7 @@ export function apply(ctx, config = {}) {
       });
       reg('/dsh-session-board/settings', async (req, res) => {
         const method = String((req && req.method) || 'GET').toUpperCase();
-        if (method === 'GET') { const w = readWindowJson(); sendJson(res, 200, { maxAgeHours: prefs.maxAgeHours, maxRows: prefs.maxRows, sound: prefs.sound, onlyFollowed: !!prefs.onlyFollowed, mode: w.mode === 'full' ? 'full' : 'island', islandDock: w.islandDock || '' }); return; }
+        if (method === 'GET') { const w = readWindowJson(); sendJson(res, 200, { enabled: prefs.enabled !== false, maxAgeHours: prefs.maxAgeHours, maxRows: prefs.maxRows, sound: prefs.sound, onlyFollowed: !!prefs.onlyFollowed, mode: w.mode === 'full' ? 'full' : 'island', islandDock: w.islandDock || '' }); return; }
         const body = await readBody(req); let o = {}; try { o = JSON.parse(body) || {}; } catch { }
         saveSettings(o); sendJson(res, 200, { ok: true });
       });
@@ -381,6 +386,7 @@ export function apply(ctx, config = {}) {
   function ensureWindow() {
     try {
       if (process.platform !== 'win32') return;
+      if (prefs.enabled === false) { try { if (child && child.exitCode === null) child.kill(); } catch { } child = null; return; }
       if (child && child.exitCode === null) return;
       if (Date.now() < winBackoff) return;
       if (!existsSync(WINDOW_EXE)) {
