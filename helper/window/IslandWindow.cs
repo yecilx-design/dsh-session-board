@@ -562,7 +562,7 @@ namespace SessionBoard
             Row row = Row;
             menu.Items.Add(Ui.MenuEntry(row.Starred ? "取消关注" : "关注", delegate { view.ToggleStar(this); }));
             menu.Items.Add(Ui.MenuEntry("打开会话", delegate { view.Reply(this); }));
-            if (row.CanStop) menu.Items.Add(Ui.MenuEntry("停止这一轮", delegate { view.Stop(this); }));
+            // 停止暂未实现，先不在右键菜单提供
         }
 
         /// <summary>指针在卡片上、并且这张卡片能操作（展开了，或叠起时最前面那张）时，出现 ×、关注、回复和停止。</summary>
@@ -607,7 +607,7 @@ namespace SessionBoard
             string ago = g == Group.Running ? "" : TimeText.Short(row.LastActivityAt, now);
             if (time.Text != ago) time.Text = ago;
             // 只有装了新版插件、这一轮正在跑的会话才能从这里停止。
-            stop.Visibility = row.PeerAlive && row.TurnRunning ? Visibility.Visible : Visibility.Collapsed;
+            stop.Visibility = Visibility.Collapsed; // 停止暂未实现，先隐藏按钮
             stop.IsEnabled = row.CanStop;
             stop.Opacity = row.Stopping ? 0.4 : 1;
             stop.ToolTip = row.Stopping ? "正在停止" : "停止这一轮";
