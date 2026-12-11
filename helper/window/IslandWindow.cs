@@ -1052,6 +1052,8 @@ namespace SessionBoard
         bool pinned;
         DispatcherTimer hoverOpen;
         DispatcherTimer hoverClose;
+        DispatcherTimer emptyHide;
+        bool emptyHiding;
         DockEdge dock;
         bool dragging;
         bool peeking;
@@ -1217,6 +1219,14 @@ namespace SessionBoard
                 hoverClose.Stop();
                 if (!pinned && open && !dragging) Close();
                 if (Docked && !dragging) retract.Start();
+            };
+            // 空状态（“都处理完了”）展开后 1 秒自动收起——即使点了铃铛/固定也一样
+            emptyHide = new DispatcherTimer(DispatcherPriority.Normal);
+            emptyHide.Interval = TimeSpan.FromMilliseconds(1000);
+            emptyHide.Tick += delegate
+            {
+                emptyHide.Stop(); emptyHiding = false;
+                if (open) { pinned = false; Close(); }
             };
             full.Children.Add(bellButton);
 
@@ -1916,6 +1926,12 @@ namespace SessionBoard
             UpdateTray(rows, snap, stale, now, animate && open && reveal.Value > 0.01);
             // 已展开且有多个会话时，保持铺成列表（不叠卡、不用再点）
             if (open && !spreadOpen && tray.Count > 1) SpreadStack();
+            // 空状态：没有任何可显示会话时，展开 1 秒后自动收起
+            if (tray.Count == 0)
+            {
+                if (open && !emptyHiding) { emptyHiding = true; emptyHide.Stop(); emptyHide.Start(); }
+            }
+            else { emptyHide.Stop(); emptyHiding = false; }
         }
 
         /// <summary>
