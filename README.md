@@ -20,8 +20,9 @@
 - 跨工作区聚合会话，按 **等你处理 / 出错 / 完成未读 / 运行中 / 已停** 分组，组内按最近活动时间排序；
 - 鼠标停在铃铛（会话图标）**0.5s 临时预览**、移开收起；**点击固定**；
 - 点击卡片 → 回到对应会话；支持关注（星标）、“只看关注”、已读清理；
+- **识别审批请求**：需要批准时该会话进入“等你处理”并显示「需要批准：原因/工具名」，批准/拒绝后自动恢复；
 - 相对时间、状态图标、落卡/转圈/打勾/脉冲/抖动等动效；
-- DSH `设置 › 灵动岛设置`：隐藏时长、显示条数、提示音、只看关注、窗口形态、停靠位置。
+- DSH `设置 › 灵动岛设置`：**启用/停用**、隐藏时长、显示条数、提示音、只看关注、窗口形态、停靠位置。
 
 ## 安装
 
@@ -31,7 +32,7 @@
 ### 命令行（Web profile）
 ```sh
 dsh plugin --profile web add github:yecilx-design/dsh-session-board
-dsh plugin --profile web add github:yecilx-design/dsh-session-board#v0.1.1   # 锁定版本
+dsh plugin --profile web add github:yecilx-design/dsh-session-board#v0.1.2   # 锁定版本
 ```
 npm 已发布：`dsh plugin --profile web add @yecilx-design/dsh-session-board`
 
