@@ -1050,6 +1050,8 @@ namespace SessionBoard
         bool open;
         bool spreadOpen;
         bool pinned;
+        int prevActive;
+        bool autoCollapsed;
         DispatcherTimer hoverOpen;
         DispatcherTimer hoverClose;
         DockEdge dock;
@@ -1199,9 +1201,9 @@ namespace SessionBoard
             FitBellBadge();
             bellButton.Click += delegate
             {
-                // 点击 = 固定 / 取消固定（固定后移开也不收起）
-                if (pinned) { pinned = false; Close(); }
-                else { pinned = true; Open(); }
+                // 点击 = 固定 / 取消固定；手动关闭后，直到有新活动才再次自动展开
+                if (pinned) { pinned = false; autoCollapsed = true; Close(); }
+                else { pinned = true; autoCollapsed = false; Open(); }
             };
             // 悬停在“会话图标(铃铛)”上 1 秒才临时展开；离开图标即取消待展开
             hoverOpen = new DispatcherTimer(DispatcherPriority.Normal);
@@ -1916,6 +1918,12 @@ namespace SessionBoard
             UpdateTray(rows, snap, stale, now, animate && open && reveal.Value > 0.01);
             // 已展开且有多个会话时，保持铺成列表（不叠卡、不用再点）
             if (open && !spreadOpen && tray.Count > 1) SpreadStack();
+            // 有会话在跑/等你处理时自动展开；全部闲置时自动收起（手动关闭后到下次有新活动再展开）
+            int active = attention + running;
+            if (active > 0 && prevActive == 0) autoCollapsed = false;
+            if (active > 0 && !autoCollapsed && !pinned && !open) Open();
+            else if (active == 0 && open && !pinned) Close();
+            prevActive = active;
         }
 
         /// <summary>
