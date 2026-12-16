@@ -39,6 +39,8 @@ const REFS = [
 ];
 const RANK = { attention: 0, error: 1, done: 2, running: 3, stopped: 4, idle: 5 };
 const META_CACHE = new Set();
+const BLANK = new Set();
+const RUNSTATE = new Set();
 
 // —— 整合 session-board 窗口：数据目录 / 源码 / 编译引用 ——
 const SB_DATA = join(RUNTIME_DIR, 'data');
@@ -213,6 +215,26 @@ export function apply(ctx, config = {}) {
     } catch { }
   }
 
+  // 用会话日志判定“是否真的在跑”：最后一个 turn 边界是 turn/start（无 turn/end）= 在跑；空日志=空会话（不显示）
+  async function fillRunState(id) {
+    const q = getQuery();
+    if (!q || typeof q.readSession !== 'function') return;
+    try {
+      const s = await q.readSession(id);
+      const evs = (s && s.events) || [];
+      if (!evs.length) { BLANK.add(id); sessions.delete(id); publish(); return; }
+      let open = false;
+      for (const e of evs) {
+        if (!e) continue;
+        if (e.type === 'turn/start') open = true;
+        else if (e.type === 'turn/end') open = false;
+      }
+      const cur = sessions.get(id);
+      if (cur && open && cur.status !== 'attention' && cur.status !== 'error') cur.status = 'running';
+      publish();
+    } catch { }
+  }
+
   async function seed() {
     const q = getQuery();
     if (!q || typeof q.listSessions !== 'function') return;
@@ -246,10 +268,11 @@ export function apply(ctx, config = {}) {
         if (!id) continue;
         if (String(id).startsWith('mnemon-review-owner')) continue;
         if (archived.has(id)) continue;
+        if (BLANK.has(id)) continue;
         if (orderMap.size > 0 && !orderMap.has(id)) continue; // 只在“侧栏现存会话”里
         let cur = sessions.get(id);
         if (!cur) {
-          cur = { id, title: '', detail: '', status: it.live ? 'running' : 'idle', since: Date.now(), updatedAt: Date.now(), lastActivity: 0, order: orderMap.has(id) ? orderMap.get(id) : 9999, workspace: wsMap.get(id) || '', origin: h.origin || '' };
+          cur = { id, title: '', detail: '', status: 'idle', since: Date.now(), updatedAt: Date.now(), lastActivity: 0, order: orderMap.has(id) ? orderMap.get(id) : 9999, workspace: wsMap.get(id) || '', origin: h.origin || '' };
           sessions.set(id, cur);
         } else {
           if (orderMap.has(id)) cur.order = orderMap.get(id);
@@ -258,11 +281,12 @@ export function apply(ctx, config = {}) {
         }
         if (!cur.title && (h.title || h.name)) cur.title = h.title || h.name;
         if (!cur.title && fillBudget > 0) { fillBudget--; void fillMeta(id); }
+        if (!RUNSTATE.has(id)) { RUNSTATE.add(id); void fillRunState(id); }
       }
       // 对账：已归档、或已不在侧栏(且非活跃)的会话，从内存移除
       for (const [sid, s] of [...sessions.entries()]) {
         if (archived.has(sid)) { sessions.delete(sid); continue; }
-        if (orderMap.size > 0 && !orderMap.has(sid) && !(s.status === 'running' || s.status === 'attention')) sessions.delete(sid);
+        if (orderMap.size > 0 && !orderMap.has(sid)) sessions.delete(sid);
       }
       publish();
     } catch (e) { log('seed ' + e.message); }
@@ -279,6 +303,7 @@ export function apply(ctx, config = {}) {
       const type = event?.type;
       const d = event?.data || {};
       if (type === 'session/title') { if (d.title) cur.title = String(d.title); }
+      else if (type === 'turn/start') { cur.status = 'running'; cur.detail = ''; }
       else if (type === 'tool/call') { cur.detail = d.title || d.name || d.toolName || '工具调用'; if (cur.status !== 'attention') cur.status = 'running'; }
       else if (type === 'approval/asked') { cur.detail = '需要批准：' + (d.reason || d.toolName || '工具调用'); cur.status = 'attention'; }
       else if (type === 'approval/decided') { if (cur.status === 'attention') cur.status = 'running'; cur.detail = ''; }
