@@ -1,8 +1,9 @@
 /**
  * DSH 会话浮窗 — Host 半（v3）。
  * 权威会话集合来自 workspaceRegistry：list() 的 sessionIds = 侧栏现存(非归档)会话；
- * archivedSessionIds 排除归档；sessionQuery.listSessions() 取 live 状态；
- * readSession() 补标题与最后活动时间。原子写 state.json，供原生 WPF helper 渲染。
+ * archivedSessionIds 排除归档；sessionQuery.listSessions() 只取 header 做盘点；
+ * 标题、空会话与最近提问时间读 sessionProjections 缓存，运行状态看当前 agent。
+ * 启动路径不调用 readSession()。原子写 state.json，供原生 WPF helper 渲染。
  * 全局 session/event 维持实时状态。首次 csc 编译并拉起 helper。
  */
 import { spawn, execFile } from 'node:child_process';
@@ -38,9 +39,7 @@ const REFS = [
   join(FW, 'System.Web.Extensions.dll'),
 ];
 const RANK = { attention: 0, error: 1, done: 2, running: 3, stopped: 4, idle: 5 };
-const META_CACHE = new Set();
 const BLANK = new Set();
-const RUNSTATE = new Set();
 
 // —— 整合 session-board 窗口：数据目录 / 源码 / 编译引用 ——
 const SB_DATA = join(RUNTIME_DIR, 'data');
@@ -80,6 +79,25 @@ export function apply(ctx, config = {}) {
 
   const getQuery = () => { try { return typeof ctx.get === 'function' ? ctx.get('sessionQuery') : undefined; } catch { return undefined; } };
   const getRegistry = () => { try { return typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : undefined; } catch { return undefined; } };
+  const getProjections = () => { try { return typeof ctx.get === 'function' ? ctx.get('sessionProjections') : undefined; } catch { return undefined; } };
+  const getAgents = () => { try { return typeof ctx.get === 'function' ? ctx.get('agents') : undefined; } catch { return undefined; } };
+
+  // 只读持久投影缓存；没有缓存或旧格式时返回空摘要，不触发完整日志读取。
+  function cachedSummary(projections, header) {
+    const out = { title: '', blank: undefined, lastPromptAt: undefined };
+    if (!projections || typeof projections.getProjectionsFromCache !== 'function') return out;
+    let block;
+    try {
+      block = projections.getProjectionsFromCache(header, ['title', 'sessionListMetadata']);
+      if (block === undefined) block = projections.getProjectionsFromCache(header, ['title'], { acceptLowerFormatVersion: true });
+    } catch (e) { return out; }
+    const values = (block && block.values) || {};
+    const meta = values.sessionListMetadata;
+    if (typeof values.title === 'string') out.title = values.title;
+    if (meta && typeof meta.blank === 'boolean') out.blank = meta.blank;
+    if (meta && typeof meta.lastPromptAt === 'number') out.lastPromptAt = meta.lastPromptAt;
+    return out;
+  }
 
   // 从 data 目录的 settings.json 覆盖偏好（UI 设置页写入）
   function applyStoredSettings() {
@@ -121,10 +139,40 @@ export function apply(ctx, config = {}) {
     return { v: 1, at: now, settings: { position: prefs.position, size: prefs.size, sound: prefs.sound, details: prefs.details, maxRows: prefs.maxRows, maxAgeHours: prefs.maxAgeHours }, sessions: arr };
   };
 
+  let lastWriteError = '';
+  let lastWriteLogAt = 0;
+  function noteWriteError(e) {
+    const msg = String((e && e.message) || e);
+    const now = Date.now();
+    if (msg === lastWriteError || now - lastWriteLogAt < 60000) return;
+    lastWriteError = msg;
+    lastWriteLogAt = now;
+    log('write ' + msg);
+  }
+  function tryAtomicWrite(file, obj) {
+    try {
+      atomicWrite(file, obj);
+    } catch (e) {
+      noteWriteError(e);
+      try {
+        unlinkSync(file + '.' + process.pid + '.tmp');
+      } catch {
+      }
+    }
+  }
+
   const publish = () => {
-    try { mkdirSync(DATA_DIR, { recursive: true }); const tmp = STATE_FILE + '.tmp'; writeFileSync(tmp, JSON.stringify(snapshot())); renameSync(tmp, STATE_FILE); }
-    catch (e) { log('publish ' + e.message); }
-    try { writeSbData(snapshot().sessions); } catch (e) { log('sbdata ' + e.message); }
+    try {
+      mkdirSync(DATA_DIR, { recursive: true });
+      tryAtomicWrite(STATE_FILE, snapshot());
+    } catch (e) {
+      log('publish ' + e.message);
+    }
+    try {
+      writeSbData(snapshot().sessions);
+    } catch (e) {
+      log('sbdata ' + e.message);
+    }
   };
 
   // 会话 id → session-board 的文件名键（id- 前缀，仅小写字母/数字/-，其余转义）
@@ -148,13 +196,13 @@ export function apply(ctx, config = {}) {
     const stars = readStars();
     const src = prefs.onlyFollowed ? (list || []).filter((s) => stars.get(s.id) === true) : (list || []);
     const rows = src.map((s) => ({ id: s.id, title: s.title || s.workspace || '未命名会话', project: s.workspace || '', isRunning: s.status === 'running', mark: markOf(s.status), lastActivityAt: s.lastActivity || s.updatedAt || 0, link: null, starred: stars.get(s.id) === true }));
-    atomicWrite(join(SB_SNAP_DIR, 'dsh.json'), { version: 2, requestedAt: now, writtenAt: now, checkedAt: now, error: null, rows });
+    tryAtomicWrite(join(SB_SNAP_DIR, 'dsh.json'), { version: 2, requestedAt: now, writtenAt: now, checkedAt: now, error: null, rows });
     const byId = new Map((list || []).map((s) => [s.id, s]));
     const seen = new Set();
     for (const r of rows) {
       const fn = identityKey(r.id) + '.json'; seen.add(fn);
       const s = byId.get(r.id) || {};
-      atomicWrite(join(SB_PEER_DIR, fn), { version: 2, id: r.id, at: now, running: r.isRunning, turnId: null, activity: s.detail || '', answer: '' });
+      tryAtomicWrite(join(SB_PEER_DIR, fn), { version: 2, id: r.id, at: now, running: r.isRunning, turnId: null, activity: s.detail || '', answer: '' });
     }
     try { for (const f of readdirSync(SB_PEER_DIR)) { if (f.endsWith('.json') && !seen.has(f)) { try { unlinkSync(join(SB_PEER_DIR, f)); } catch { } } } } catch { }
   }
@@ -192,50 +240,21 @@ export function apply(ctx, config = {}) {
     } catch (e) { log('pollActivate ' + e.message); }
   }
 
-  async function fillMeta(id) {
-    const q = getQuery();
-    if (!q || typeof q.readSession !== 'function' || META_CACHE.has(id)) return;
-    META_CACHE.add(id);
-    try {
-      const s = await q.readSession(id);
-      const evs = (s && s.events) || [];
-      let title = '', last = 0;
-      for (const e of evs) {
-        if (!e) continue;
-        if (e.type === 'session/title' && e.data && e.data.title) title = String(e.data.title);
-        const t = e.at || e.time || e.ts || e.timestamp;
-        if (typeof t === 'number' && t > last) last = t;
-      }
-      const cur = sessions.get(id);
-      if (cur) {
-        if (title && !cur.title) cur.title = title;
-        if (last) { cur.lastActivity = last; if (last > cur.updatedAt) cur.updatedAt = last; }
-        publish();
-      }
-    } catch { }
-  }
-
-  // 用会话日志判定“是否真的在跑”：最后一个 turn 边界是 turn/start（无 turn/end）= 在跑；空日志=空会话（不显示）
-  async function fillRunState(id) {
-    const q = getQuery();
-    if (!q || typeof q.readSession !== 'function') return;
-    try {
-      const s = await q.readSession(id);
-      const evs = (s && s.events) || [];
-      if (!evs.length) { BLANK.add(id); sessions.delete(id); publish(); return; }
-      let open = false;
-      for (const e of evs) {
-        if (!e) continue;
-        if (e.type === 'turn/start') open = true;
-        else if (e.type === 'turn/end') open = false;
-      }
-      const cur = sessions.get(id);
-      if (cur && open && cur.status !== 'attention' && cur.status !== 'error') cur.status = 'running';
-      publish();
-    } catch { }
-  }
-
+  // 从会话列表与持久投影缓存刷新到内存：只读 header，不读完整日志，并防重入。
+  let seeding = false;
   async function seed() {
+    if (seeding) return;
+    seeding = true;
+    try {
+      await seedOnce();
+    } catch (e) {
+      log('seed ' + e.message);
+    } finally {
+      seeding = false;
+    }
+  }
+
+  async function seedOnce() {
     const q = getQuery();
     if (!q || typeof q.listSessions !== 'function') return;
     const reg = getRegistry();
@@ -261,7 +280,8 @@ export function apply(ctx, config = {}) {
     try {
       const list = await q.listSessions();
       if (!Array.isArray(list)) return;
-      let fillBudget = 40;
+      const projections = getProjections();
+      const agents = getAgents();
       for (const it of list) {
         const h = (it && it.header) || {};
         const id = h.id || h.sessionId;
@@ -269,6 +289,8 @@ export function apply(ctx, config = {}) {
         if (String(id).startsWith('mnemon-review-owner')) continue;
         if (archived.has(id)) continue;
         if (BLANK.has(id)) continue;
+        const summary = cachedSummary(projections, h);
+        if (summary.blank === true) { BLANK.add(id); sessions.delete(id); continue; }
         if (orderMap.size > 0 && !orderMap.has(id)) continue; // 只在“侧栏现存会话”里
         let cur = sessions.get(id);
         if (!cur) {
@@ -279,9 +301,14 @@ export function apply(ctx, config = {}) {
           if (wsMap.get(id)) cur.workspace = wsMap.get(id);
           if (!cur.origin) cur.origin = h.origin || '';
         }
+        if (!cur.title && summary.title) cur.title = summary.title;
         if (!cur.title && (h.title || h.name)) cur.title = h.title || h.name;
-        if (!cur.title && fillBudget > 0) { fillBudget--; void fillMeta(id); }
-        if (!RUNSTATE.has(id)) { RUNSTATE.add(id); void fillRunState(id); }
+        if (summary.lastPromptAt !== undefined) {
+          if (summary.lastPromptAt > (cur.lastActivity || 0)) cur.lastActivity = summary.lastPromptAt;
+          if (summary.lastPromptAt > cur.updatedAt) cur.updatedAt = summary.lastPromptAt;
+        }
+        const agent = agents && typeof agents.get === 'function' ? agents.get(id) : undefined;
+        if (agent && agent.status === 'running' && cur.status === 'idle') cur.status = 'running';
       }
       // 对账：已归档、或已不在侧栏(且非活跃)的会话，从内存移除
       for (const [sid, s] of [...sessions.entries()]) {
@@ -443,8 +470,8 @@ export function apply(ctx, config = {}) {
   publish();
   void seed();
   ensureWindow();
-  publishTimer = setInterval(() => { publish(); ensureWindow(); pollActivateRequest(); }, 1000);
-  seedTimer = setInterval(() => { void seed(); }, 2500);
+  publishTimer = setInterval(() => { publish(); ensureWindow(); pollActivateRequest(); }, 10000);
+  seedTimer = setInterval(() => { void seed(); }, 10000);
 
   ctx.effect(() => () => {
     try { clearInterval(publishTimer); } catch { }
